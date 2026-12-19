@@ -1,0 +1,4 @@
+storeFile=/absolute/path/to/safepulse-release.jks
+storePassword=<outside-source-control-keystore-password>
+keyAlias=safepulse
+keyPassword=<outside-source-control-key-password>

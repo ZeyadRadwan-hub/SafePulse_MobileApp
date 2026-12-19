@@ -1,0 +1,9 @@
+.git
+.github
+.vs
+**/bin
+**/obj
+**/build
+**/.dart_tool
+**/node_modules
+Docx

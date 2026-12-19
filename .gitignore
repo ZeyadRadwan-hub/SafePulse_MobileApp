@@ -1,0 +1,41 @@
+# .NET
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+App_Data/
+
+# Flutter / Dart
+.dart_tool/
+**/.dart_tool/
+**/ephemeral/
+.packages
+mobile/safepulse_app/build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+
+# Secrets / Environment
+*.env
+.env
+.env.*
+key.properties
+**/key.properties
+*.jks
+*.keystore
+*.pfx
+*.key
+*.pem
+secrets.json
+**/secrets.json
+appsettings.*.local.json
+
+# Release packages and generated reference renders
+*.apk
+*.aab
+*.pdb
+Docx/design_refs/rendered_pages/
+
+# Local Android SDK configuration
+**/local.properties
