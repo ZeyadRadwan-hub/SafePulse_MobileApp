@@ -2,6 +2,15 @@
 
 Flutter 3.47 / Dart 3.13 client and ASP.NET Core 10 API for a privacy-focused Arabic-first health companion.
 
+## Download Android APK
+
+[Download app-release.apk](https://github.com/ZeyadRadwan-hub/SafePulse_MobileApp/releases/download/v1.0.0-preview/app-release.apk) (`v1.0.0-preview`)
+
+1. Download `app-release.apk`.
+2. Allow **Install unknown apps** for your browser or file manager, then open the APK and install.
+
+Status: UI preview only; live login and data require rebuilding after the permanent HTTPS API is deployed.
+
 ## Architecture
 
 - `mobile/safepulse_app`: Flutter app, Riverpod state, Dio API client, GoRouter navigation.
