@@ -15,11 +15,13 @@ public sealed class DevDataSeeder(
 {
     public async Task SeedAsync(CancellationToken cancellationToken = default)
     {
-        await SeedChronicConditionsAsync(cancellationToken);
         await SeedRehabExercisesAsync(cancellationToken);
         await SeedFacilitiesAsync(cancellationToken);
         await SeedDemoUserAsync(cancellationToken);
     }
+
+    public Task SeedRegistrationCatalogAsync(CancellationToken cancellationToken = default) =>
+        SeedChronicConditionsAsync(cancellationToken);
 
     private async Task SeedChronicConditionsAsync(CancellationToken cancellationToken)
     {

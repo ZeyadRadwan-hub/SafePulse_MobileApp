@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -104,6 +105,17 @@ public sealed class ApiSecurityAndIdempotencyTests : IClassFixture<SafePulseApiF
     }
 
     [Fact]
+    public async Task Health_ReturnsDatabaseStatusWithoutAmbiguousRoute()
+    {
+        var response = await _client.GetAsync("/api/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("Healthy", payload.RootElement.GetProperty("status").GetString());
+        Assert.Equal("Connected", payload.RootElement.GetProperty("database").GetString());
+    }
+
+    [Fact]
     public async Task CrossUserIdorAttempt_Returns404()
     {
         var userA = await RegisterAsync("usera@example.com");
@@ -197,6 +209,38 @@ public sealed class ApiSecurityAndIdempotencyTests : IClassFixture<SafePulseApiF
 
         var resp = await _client.SendAsync(req);
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_RejectsNoneCombinedWithCondition()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/auth/register",
+            new RegisterRequest(
+                "مستخدم اختبار",
+                $"invalid_conditions_{Guid.NewGuid():N}@example.com",
+                "TestPass!123",
+                30,
+                "ar",
+                ["none", "asthma"]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_RejectsUnknownChronicConditionCode()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/auth/register",
+            new RegisterRequest(
+                "مستخدم اختبار",
+                $"unknown_condition_{Guid.NewGuid():N}@example.com",
+                "TestPass!123",
+                30,
+                "ar",
+                ["unknown_condition"]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

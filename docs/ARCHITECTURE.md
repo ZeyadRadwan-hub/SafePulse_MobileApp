@@ -5,25 +5,25 @@
 
 ---
 
-## 1. Environment Inspection Summary
+## 1. Development Environment
 
-| Component | Verified Version / Status | Notes |
+| Component | Project target | Notes |
 | --- | --- | --- |
-| **.NET SDK** | `10.0.405` (also `10.0.203`) | Targets `net10.0` across all backend projects |
-| **EF Core CLI** | `dotnet-ef` `10.0.16` | Global tool ready for Code-First migrations |
-| **Flutter SDK** | `3.47.9` (channel `stable`) | Dart `3.13.7`, DevTools `2.60.0` |
-| **SQL Server** | `(localdb)\MSSQLLocalDB` (`17.0.1165.4`, SQL Server 2025 Express) | Verified active via `sqlcmd`; Windows services `MSSQL$SQLEXPRESS` / `MSSQL$SQL2019` also present |
-| **Design References** | `Docx/design_refs/null-WPS Office.pdf` (26 UI scans) & `Docx/design_refs/SafePulse_Presentation_Original_Colors.pdf` (8 slides) | Visually inspected all 34 pages |
+| **.NET SDK** | `10.0` | All backend projects target `net10.0` |
+| **EF Core CLI** | `dotnet-ef` `10.0.16` | Used for SQL Server Code-First migrations |
+| **Flutter SDK** | `3.47.9` stable | Dart `3.13.7` |
+| **Databases** | SQL Server or PostgreSQL | Run either in Docker for cross-platform development |
+| **Design References** | `Docx/design_refs/` | Presentation and UI reference PDFs |
 
 ### SQL Server Connection Strategy
-- **Default Windows Dev Connection:** `Server=(localdb)\\MSSQLLocalDB;Database=SafePulseDb;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true`
+- **Cross-platform Development:** Run SQL Server in Docker and connect with `Server=localhost,1433;Database=SafePulseDb;User Id=sa;...`, or use PostgreSQL in Docker.
 - **Secret Management:** Never commit connection strings or JWT signing keys. Configure via `dotnet user-secrets` in `backend/src/SafePulse.Api` (`ConnectionStrings:DefaultConnection`, `Jwt:SigningKey`), with safe placeholders in `appsettings.Development.json`.
-- **Optional Containerized Fallback:** A root `docker-compose.yml` is included for non-Windows environments or isolated SQL Server testing on port `1433`.
+- **Migrations:** SQL Server uses checked-in EF migrations. PostgreSQL creates a new schema with `EnsureCreated`; schema evolution requires provider-specific migrations.
 
 ### Local API Port & Client Targets
 - **Backend HTTP Port:** `5080` (`http://localhost:5080`, API base `/api/v1`)
 - **Android Emulator:** `--dart-define=API_BASE_URL=http://10.0.2.2:5080/api/v1`
-- **iOS Simulator / Windows Desktop / Web:** `--dart-define=API_BASE_URL=http://localhost:5080/api/v1`
+- **Linux Desktop / iOS Simulator / Web:** `--dart-define=API_BASE_URL=http://localhost:5080/api/v1`
 - **Physical Device (LAN):** `--dart-define=API_BASE_URL=http://<LAN_IP>:5080/api/v1`
 
 ---
@@ -81,9 +81,9 @@ Package versions are **not** hardcoded from memory. During Phases 1–3, package
 
 ### Fully Real (Production-Oriented)
 1. **Authentication & Session Management:** User registration/login, salted password hashing (`ASP.NET Core Identity PasswordHasher<User>` using PBKDF2-HMAC-SHA256/SHA512), short-lived JWT access tokens + rotated hashed `RefreshTokens` in SQL Server, `POST /auth/logout` revocation.
-2. **Persistence & Migrations:** SQL Server via EF Core 10 Code-First migrations (`15` normalized tables across core entities and lookup/join tables) with idempotent development seeding (`app.Environment.IsDevelopment()`).
+2. **Persistence & Migrations:** SQL Server uses EF Core 10 Code-First migrations; PostgreSQL currently creates a fresh schema with `EnsureCreated` and needs provider-specific migrations for future schema changes. The chronic-condition registration catalog is seeded for every provider. Demo facilities, rehab content, and demo-user data are seeded only when `Features:EnableDemoSimulation=true`.
 3. **Deterministic Non-Diagnostic Triage Engine:** Rule-based clinical safety triage in `SafePulse.Application` evaluating Arabic/English symptom tags (`ألم صدر` / chest pain, `ضيق تنفس` / shortness of breath), severity (`Severe`), and duration to classify risk (`Low` / `Moderate` / `High`), recommend a specialty, and automatically create a `RiskAlert` when high-risk criteria match.
-4. **Geospatial Facility Discovery:** Haversine distance calculation in `SafePulse.Application` / SQL-backed `Facilities` sorted by proximity with open-now, 24h emergency, and type filters.
+4. **Geospatial Facility Discovery:** Haversine distance calculation in `SafePulse.Application` / SQL-backed `Facilities` sorted by proximity with open-now, 24h emergency, and type filters. Production requires a verified facility dataset; demo rows are not seeded by the production Blueprint.
 5. **Medication Adherence & Motivational Stars:** Server-side dose logging (`Pending` / `Taken` / `Snoozed` / `Skipped`), 7-day adherence aggregation, and authoritative server-side `+1` Motivational Star awards on dose completion and first-time daily rehab completion.
 6. **File Upload & Authenticated Streaming:** Lab reports (`PDF`, `JPG`, `PNG` ≤ 10 MB) and symptom voice clips validated by extension, size, and binary magic bytes; stored outside `wwwroot` under a configurable local storage root behind `IFileStorageService`; served only through authenticated ownership-checked streaming endpoints.
 7. **Local Device Notifications:** `flutter_local_notifications` scheduling medication reminders and 10-minute snoozes locally on the device.
@@ -143,7 +143,7 @@ Package versions are **not** hardcoded from memory. During Phases 1–3, package
 
 ---
 
-## 7. Database Schema Overview (SQL Server + EF Core 10)
+## 7. Database Schema Overview (SQL Server and PostgreSQL)
 
 All timestamps are stored in UTC (`DateTime` / `DateTimeOffset`). Normalized tables:
 1. `Users` (`Id`, `FullName`, `Email` unique, `PasswordHash`, `Age`, `DateOfBirth`, `BloodType`, `LastDonationDate`, `PreferredLanguage`, `CarePlanTier`, `MotivationalStars`, `OnboardingCompleted`, `CreatedAtUtc`, `UpdatedAtUtc`)
@@ -160,11 +160,11 @@ All timestamps are stored in UTC (`DateTime` / `DateTimeOffset`). Normalized tab
 12. `MealLogs` (`Id`, `UserId` FK, `Date`, `MealType`, `TitleAr`, `IngredientsAr`, `ScheduledTime`, `Calories`, `ProteinGrams`, `FiberGrams`, `IsCompleted`)
 13. `RehabExercises` (`Id`, `Code`, `Category`, `TitleAr`, `TitleEn`, `DurationMinutes`, `RepsOrSetsLabelAr`, `RepsOrSetsLabelEn`, `SortOrder`) & `UserExerciseLogs` (`Id`, `UserId` FK, `ExerciseId` FK, `Date`, `IsCompleted`, `CompletedAtUtc`) — unique index on `(UserId, ExerciseId, Date)`
 
-### Development Seeded Demo Account (`app.Environment.IsDevelopment()`)
+### Optional Demo Seed (`Features:EnableDemoSimulation=true`)
 - **Email:** `ahmed.mohamed@email.com` (password documented only in `README.md` for local dev testing; never used in production)
 - **Profile:** Age `32`, DOB `1993-03-12`, Blood `O+`, Last Donation `يناير 2025`, Conditions (`ربو`, `السكري - نوع 2`, `ضغط الدم`), `12` Motivational Stars, `OnboardingCompleted = true`
 - **Medications & Today's Adherence (`75%`):** `أملوديبين 5 ملغ` (08:00 - Taken), `فيتامين D3` (14:00 - Taken), `أوميغا 3` (14:00 - Taken), `حديد` (20:00 - Pending)
 - **Appointments (2):** `د. خالد العمري` (طب باطني), `د. سارة الحربي` (طب القلب)
 - **Lab Reports (4):** `CBC`, `سكر صائم`, `كوليسترول`, `HbA1c 5.6%`
 - **Routine / Meals / Rehab:** `5/8` water cups, `6420/10000` steps, `20/30` active minutes; 3 balanced daily meals (`320 / 450 / 350 kcal`); 6 rehab exercises with 3 completed (`50%`).
-- **Fresh Registrations:** Receive clean empty states (`"لسه ما سجلتش أي أعراض"`, `"لا توجد مواعيد قادمة حالياً"`), with lookup tables (`ChronicConditions`, `RehabExercises`, `Facilities`) available immediately.
+- **Fresh Registrations:** Receive clean empty states (`"لسه ما سجلتش أي أعراض"`, `"لا توجد مواعيد قادمة حالياً"`). The chronic-condition catalog is available without demo mode; `RehabExercises` and `Facilities` are populated only by the optional demo seed and must be replaced with verified production content before those features are used.

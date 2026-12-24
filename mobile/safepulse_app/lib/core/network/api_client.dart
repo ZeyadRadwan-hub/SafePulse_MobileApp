@@ -239,7 +239,10 @@ class _AuthRefreshInterceptor extends Interceptor {
 
       completer.complete(null);
       return null;
-    } catch (_) {
+    } catch (error) {
+      if (error is DioException) {
+        ProblemDetailsException.logConnectionError(error);
+      }
       completer.complete(null);
       return null;
     } finally {

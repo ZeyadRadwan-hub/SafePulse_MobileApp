@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using SafePulse.Infrastructure.Persistence;
 
 namespace SafePulse.Api.Controllers;
@@ -14,7 +15,8 @@ public sealed class HealthController(SafePulseDbContext dbContext) : ControllerB
     [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
-        var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
+        var canConnect = !dbContext.Database.IsRelational() ||
+            await dbContext.Database.CanConnectAsync(cancellationToken);
         var payload = new
         {
             status = canConnect ? "Healthy" : "Unhealthy",

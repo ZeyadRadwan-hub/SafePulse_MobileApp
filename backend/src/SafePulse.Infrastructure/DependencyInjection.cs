@@ -25,7 +25,9 @@ public static class DependencyInjection
         {
             if (provider.Equals("Postgres", StringComparison.OrdinalIgnoreCase))
             {
-                options.UseNpgsql(connectionString, postgres =>
+                var postgresConnectionString =
+                    PostgresConnectionStringParser.Normalize(connectionString);
+                options.UseNpgsql(postgresConnectionString, postgres =>
                     postgres.MigrationsAssembly(typeof(SafePulseDbContext).Assembly.FullName));
             }
             else

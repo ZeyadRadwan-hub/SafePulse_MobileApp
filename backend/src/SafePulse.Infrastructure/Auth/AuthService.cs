@@ -51,6 +51,14 @@ public sealed class AuthService(
                 .Where(c => codes.Contains(c.Code))
                 .ToListAsync(cancellationToken);
 
+            if (conditions.Count != codes.Count)
+            {
+                throw new AppException(
+                    "One or more chronic condition codes are invalid.",
+                    400,
+                    "invalid_condition_code");
+            }
+
             foreach (var condition in conditions)
             {
                 user.ChronicConditions.Add(new UserChronicCondition

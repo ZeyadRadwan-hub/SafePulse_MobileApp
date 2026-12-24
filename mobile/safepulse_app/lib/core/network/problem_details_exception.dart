@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:dio/dio.dart';
 
 class ProblemDetailsException implements Exception {
+  static const _connectionErrorMessage =
+      'تعذر الاتصال بالخادم. تأكد من تشغيل الخادم واتصالك بالشبكة.';
+
   const ProblemDetailsException({
     required this.message,
     this.statusCode,
@@ -15,10 +19,27 @@ class ProblemDetailsException implements Exception {
   final String? errorCode;
   final Map<String, List<String>> fieldErrors;
 
+  static bool _isConnectionFailure(DioExceptionType type) =>
+      type == DioExceptionType.connectionError ||
+      type == DioExceptionType.connectionTimeout ||
+      type == DioExceptionType.sendTimeout ||
+      type == DioExceptionType.receiveTimeout;
+
+  static void logConnectionError(DioException error) {
+    if (kDebugMode && _isConnectionFailure(error.type)) {
+      debugPrint(
+        'API ${error.requestOptions.method} ${error.requestOptions.path} '
+        'failed with ${error.type.name}.',
+      );
+    }
+  }
+
   factory ProblemDetailsException.fromDioException(DioException error) {
     final response = error.response;
     final statusCode = response?.statusCode;
     final data = response?.data;
+
+    logConnectionError(error);
 
     if (data is Map<String, dynamic>) {
       final title = data['title'] as String?;
@@ -54,11 +75,9 @@ class ProblemDetailsException implements Exception {
       );
     }
 
-    if (error.type == DioExceptionType.connectionError ||
-        error.type == DioExceptionType.connectionTimeout ||
-        error.type == DioExceptionType.receiveTimeout) {
+    if (_isConnectionFailure(error.type)) {
       return const ProblemDetailsException(
-        message: 'تعذر الاتصال بالخادم. تأكد من تشغيل الخادم واتصالك بالشبكة.',
+        message: _connectionErrorMessage,
         errorCode: 'network_error',
       );
     }

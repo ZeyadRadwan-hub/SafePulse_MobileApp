@@ -35,8 +35,6 @@ builder.Services.AddControllers()
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddOpenApi();
-builder.Services.AddHealthChecks()
-    .AddDbContextCheck<SafePulseDbContext>();
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
 if (string.IsNullOrWhiteSpace(jwtOptions.SigningKey) || jwtOptions.SigningKey.Length < 32)
@@ -99,8 +97,6 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
-app.MapHealthChecks("/api/health");
-
 var demoEnabled = app.Configuration.GetValue<bool>("Features:EnableDemoSimulation");
 if (app.Environment.IsDevelopment())
 {
@@ -122,9 +118,10 @@ using (var scope = app.Services.CreateScope())
             await dbContext.Database.MigrateAsync();
         }
     }
+    var seeder = scope.ServiceProvider.GetRequiredService<DevDataSeeder>();
+    await seeder.SeedRegistrationCatalogAsync();
     if (demoEnabled)
     {
-        var seeder = scope.ServiceProvider.GetRequiredService<DevDataSeeder>();
         await seeder.SeedAsync();
     }
 }

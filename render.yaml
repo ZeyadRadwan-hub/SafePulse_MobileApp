@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: safepulse-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: Database__Provider
+        value: Postgres
+      - key: ConnectionStrings__DefaultConnection
+        fromDatabase:
+          name: safepulse-db
+          property: connectionString
+      - key: Jwt__SigningKey
+        generateValue: true
+      - key: Jwt__Issuer
+        value: SafePulse.Api
+      - key: Jwt__Audience
+        value: SafePulse.Mobile
+      - key: Features__EnableDemoSimulation
+        value: "false"
+
+databases:
+  - name: safepulse-db
+    databaseName: safepulse
+    user: safepulse
+    plan: free
+    region: frankfurt

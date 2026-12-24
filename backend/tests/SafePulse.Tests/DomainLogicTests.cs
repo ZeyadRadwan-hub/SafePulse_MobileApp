@@ -4,6 +4,8 @@ using SafePulse.Application.Medications;
 using SafePulse.Application.Profile;
 using SafePulse.Application.Symptoms;
 using SafePulse.Domain.Enums;
+using SafePulse.Infrastructure.Persistence;
+using Npgsql;
 
 namespace SafePulse.Tests;
 
@@ -95,5 +97,28 @@ public sealed class DomainLogicTests
         Assert.True(validNone.IsValid);
         Assert.True(validMulti.IsValid);
         Assert.False(invalidMix.IsValid);
+    }
+
+    [Fact]
+    public void PostgresConnectionStringParser_ConvertsUriAndDecodesCredentials()
+    {
+        var connectionString = PostgresConnectionStringParser.Normalize(
+            "postgres://safeuser:p%40ss%3Aword@db.example:5433/safepulse?sslmode=require");
+        var parsed = new NpgsqlConnectionStringBuilder(connectionString);
+
+        Assert.Equal("db.example", parsed.Host);
+        Assert.Equal(5433, parsed.Port);
+        Assert.Equal("safepulse", parsed.Database);
+        Assert.Equal("safeuser", parsed.Username);
+        Assert.Equal("p@ss:word", parsed.Password);
+        Assert.Equal(SslMode.Require, parsed.SslMode);
+    }
+
+    [Fact]
+    public void PostgresConnectionStringParser_PreservesNpgsqlConnectionStrings()
+    {
+        const string connectionString = "Host=localhost;Database=safepulse;Username=safeuser";
+
+        Assert.Equal(connectionString, PostgresConnectionStringParser.Normalize(connectionString));
     }
 }

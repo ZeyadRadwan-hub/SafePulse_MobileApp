@@ -71,7 +71,7 @@ android {
         release {
             signingConfig =
                 if (releaseSigningConfigured) signingConfigs.getByName("release")
-                else null
+                else signingConfigs.getByName("debug")
         }
     }
 }

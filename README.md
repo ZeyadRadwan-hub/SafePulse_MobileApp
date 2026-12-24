@@ -1,154 +1,148 @@
 # SafePulse (سيف بلس)
 
-Flutter 3.47 / Dart 3.13 client and ASP.NET Core 10 API for a privacy-focused Arabic-first health companion.
+SafePulse is an Arabic-first health companion: a Flutter mobile app backed by an ASP.NET Core API. It provides account and profile management, symptom logging with non-diagnostic triage, facility discovery, medication and appointment tracking, lab-file storage, daily wellness routines, and locally scheduled reminders.
 
 ## Download Android APK
 
-[Download app-release.apk](https://github.com/ZeyadRadwan-hub/SafePulse_MobileApp/releases/download/v1.0.0-preview/app-release.apk) (`v1.0.0-preview`)
+[Download Safe_Pulse.apk](https://github.com/ZeyadRadwan-hub/SafePulse_MobileApp/releases/latest/download/Safe_Pulse.apk).
 
-1. Download `app-release.apk`.
-2. Allow **Install unknown apps** for your browser or file manager, then open the APK and install.
+The current `v1.0.0-preview` release predates this filename and uses the reserved `api.example.invalid` address. The download above will be available after the next version-tag workflow publishes the renamed APK against a deployed HTTPS API.
 
-Status: UI preview only; live login and data require rebuilding after the permanent HTTPS API is deployed.
+## Project layout
 
-## Architecture
-
-- `mobile/safepulse_app`: Flutter app, Riverpod state, Dio API client, GoRouter navigation.
+- `mobile/safepulse_app`: Flutter app, Riverpod state, Dio API client, and GoRouter navigation.
 - `backend`: ASP.NET Core 10 layered solution (`Domain`, `Application`, `Infrastructure`, `Api`, `Tests`).
 - `docs`: architecture and REST API contract.
-- SQL Server LocalDB is the default development database.
+- `render.yaml`: Render Blueprint for the API and managed PostgreSQL.
 
-## Real vs Demo
+Lab extraction and remote push notifications are demo stubs. The simulated alert endpoint is disabled by default. SafePulse is guidance, not diagnosis.
 
-| Capability | Status |
-| --- | --- |
-| JWT access tokens and rotating refresh tokens | Real |
-| SQL Server profile, symptoms, doses, appointments, labs, routine and rehab data | Real |
-| Ownership/IDOR checks and lab file ownership checks | Real |
-| Deterministic symptom triage and Haversine facility search | Real |
-| Server-side motivational stars | Real |
-| Lab extraction service | Demo: `DemoMockLabParserService` returns `DemoParsed` sample metrics |
-| Remote push notifications | Demo stub: `LoggingPushNotificationService` |
-| `POST /api/v1/alerts/simulate` 128 BPM alert | Development-only demo |
+## Linux prerequisites
 
-This app is guidance, not diagnosis. The symptoms and profile screens show the required medical disclaimer. The 128 BPM overlay directs users to `tel:123` and is not a diagnosis.
+- .NET SDK 10
+- Flutter 3.47.9 / Dart 3.13.7
+- Docker Engine and Docker Compose (for local SQL Server or PostgreSQL)
+- Android SDK / Android Studio for Android builds and an Android device or emulator
 
-## Prerequisites
+## Run the backend with Docker SQL Server
 
-- Windows with `.NET SDK 10.0.405`
-- Flutter 3.47.9 and Dart 3.13.7
-- SQL Server LocalDB/MSSQLLocalDB
-- NuGet is automatically downloaded by the Flutter Windows CMake build if needed; no NuGet package is required for normal application execution.
+From the repository root, start the SQL Server container. Supply a strong password that meets SQL Server's password policy:
 
-## Backend Setup
+```bash
+export MSSQL_SA_PASSWORD='Replace-With-A-Strong-Development-Password'
+docker compose up -d sqlserver
 
-From the repository root:
-
-```powershell
-cd backend\src\SafePulse.Api
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\MSSQLLocalDB;Database=SafePulseDb;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
-dotnet user-secrets set "Jwt:SigningKey" "<generate-a-long-random-secret>"
-dotnet user-secrets set "DemoSeed:Password" "<choose-a-development-only-password>"
-dotnet ef database update --project ..\SafePulse.Infrastructure --startup-project .
+cd backend/src/SafePulse.Api
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" \
+  "Server=localhost,1433;Database=SafePulseDb;User Id=sa;Password=$MSSQL_SA_PASSWORD;TrustServerCertificate=True;MultipleActiveResultSets=true"
+dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)"
+dotnet user-secrets set "DemoSeed:Password" "Choose-A-Development-Only-Password"
+dotnet ef database update --project ../SafePulse.Infrastructure --startup-project .
 dotnet run --launch-profile http
 ```
 
-Do not print or commit user-secret values. The demo account email is `ahmed.mohamed@email.com`; inspect the password locally with:
+Install the EF CLI if `dotnet ef` is unavailable:
 
-```powershell
-dotnet user-secrets list --project backend\src\SafePulse.Api\SafePulse.Api.csproj
+```bash
+dotnet tool install --global dotnet-ef --version 10.0.16
 ```
 
-API:
+The API listens on `http://localhost:5080`; health is at `http://localhost:5080/api/health`, and the OpenAPI document is available in Development at `/openapi/v1.json`.
 
-- http://localhost:5080
-- Health: http://localhost:5080/api/health
-- OpenAPI: http://localhost:5080/openapi/v1.json
+## Run the backend with Docker PostgreSQL
 
-## Flutter
+Alternatively, start a local PostgreSQL container (choose a strong password):
 
-```powershell
-cd mobile\safepulse_app
+```bash
+export POSTGRES_PASSWORD='Replace-With-A-Strong-Development-Password'
+docker run --name safepulse-postgres \
+  -e POSTGRES_DB=safepulse \
+  -e POSTGRES_USER=safepulse \
+  -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+  -p 5432:5432 -d postgres:17
+
+cd backend/src/SafePulse.Api
+dotnet user-secrets set "Database:Provider" "Postgres"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" \
+  "Host=localhost;Port=5432;Database=safepulse;Username=safepulse;Password=$POSTGRES_PASSWORD"
+dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)"
+dotnet run --launch-profile http
+```
+
+PostgreSQL uses EF Core `EnsureCreated` on a new database; SQL Server uses the checked-in migrations. The Render Blueprint accepts Render's `postgres://` connection URI and converts it to the Npgsql format.
+
+## Run Flutter on Linux and Android
+
+```bash
+cd mobile/safepulse_app
 flutter pub get
 flutter gen-l10n
+flutter devices
 ```
 
-Windows:
+Linux desktop:
 
-```powershell
-flutter run -d windows
+```bash
+flutter run -d linux --dart-define=API_BASE_URL=http://localhost:5080/api/v1
 ```
 
-Android emulator:
+Android emulator (the emulator can reach the host machine at `10.0.2.2`):
 
-```powershell
-flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:5080/api/v1
+```bash
+flutter run -d <ANDROID_EMULATOR_ID> \
+  --dart-define=API_BASE_URL=http://10.0.2.2:5080/api/v1
 ```
 
-Physical phone on the same LAN:
+Physical Android phone on the same Wi-Fi network:
 
-```powershell
-flutter run --dart-define=API_BASE_URL=http://<LAN_IP>:5080/api/v1
+```bash
+hostname -I
+flutter run -d <ANDROID_DEVICE_ID> \
+  --dart-define=API_BASE_URL=http://<LINUX_HOST_LAN_IP>:5080/api/v1
 ```
 
-The Android debug manifest enables cleartext HTTP only in debug builds. Release builds must use HTTPS and must not enable cleartext traffic.
+Allow inbound port `5080` through the Linux host firewall if enabled. Android debug builds allow cleartext HTTP for local development; release APKs require a reachable HTTPS API. `--dart-define=API_BASE_URL=...` overrides the default on every platform.
 
-## Verification
+## Build `Safe_Pulse.apk`
 
-```powershell
-cd mobile\safepulse_app
+After deploying the API and configuring its HTTPS base URL:
+
+```bash
+./scripts/build_apk.sh https://<API_HOST>/api/v1
+```
+
+The APK is written to `mobile/safepulse_app/build/app/outputs/flutter-apk/Safe_Pulse.apk`. Android release builds use the local Android debug key only when no release signing credentials are configured. This produces an installable test build, not a Play Store production signature.
+
+For production signing, either keep an untracked `mobile/safepulse_app/android/key.properties` file based on `key.properties.example`, or set:
+
+```bash
+export SAFEPULSE_KEYSTORE_FILE=/absolute/path/to/safepulse-release.jks
+export SAFEPULSE_KEYSTORE_PASSWORD='...'
+export SAFEPULSE_KEY_ALIAS='...'
+export SAFEPULSE_KEY_PASSWORD='...'
+```
+
+In GitHub Actions, configure `SAFEPULSE_KEYSTORE_BASE64`, `SAFEPULSE_KEYSTORE_PASSWORD`, `SAFEPULSE_KEY_ALIAS`, and `SAFEPULSE_KEY_PASSWORD` as repository secrets. The workflow runs Flutter dependency installation, localization generation, analysis, and tests on every run. When `API_BASE_URL` is configured, it builds and uploads `Safe_Pulse.apk`; a `v*` tag also attaches it to a GitHub Release. Tag and manual release builds require that repository Actions variable to be set to `https://<API_HOST>/api/v1`.
+
+## Deploy API on Render
+
+`render.yaml` defines a free Docker web service and free PostgreSQL database. To deploy:
+
+1. In Render, choose **New → Blueprint**, connect `ZeyadRadwan-hub/SafePulse_MobileApp`, and select the branch containing `render.yaml`.
+2. Review and deploy the `safepulse-api` service and `safepulse-db` database; wait for `GET /api/health` to report `Healthy`.
+3. Set the GitHub repository Actions variable `API_BASE_URL` to the service URL plus `/api/v1`, then run the Android workflow or push a `v*` tag.
+
+Render's free web service spins down after inactivity, and its free PostgreSQL database expires 30 days after creation. Its filesystem is ephemeral, so uploaded lab files are not durable there. With demo mode disabled, only the registration condition catalog is seeded; provider and rehab content must be supplied from verified data before those screens have production data. Native Android traffic does not use CORS; Flutter Web deployments must configure `Cors__AllowedOrigins__0`. This Blueprint is for evaluation, not production health data or 24/7 service.
+
+## Tests
+
+```bash
+cd mobile/safepulse_app
+flutter pub get
 flutter gen-l10n
 flutter analyze
 flutter test
 
-cd ..\..\backend
-dotnet test .\SafePulse.sln
-```
-
-## Optional Docker SQL Server
-
-A Docker setup can use SQL Server 2022 on port `1433`:
-
-```yaml
-services:
-  sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
-    environment:
-      ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD}"
-    ports:
-      - "1433:1433"
-```
-
-Set `MSSQL_SA_PASSWORD` outside source control, then point `ConnectionStrings:DefaultConnection` to `Server=localhost,1433;Database=SafePulseDb;User Id=sa;Password=<secret>;TrustServerCertificate=True`.
-
-## 24/7 Free Cloud Deploy
-
-Build the API container from the repository root:
-
-```powershell
-docker build -f backend/Dockerfile -t safepulse-api .
-```
-
-Set these environment variables on the Linux/Docker host:
-
-| Variable | Example/purpose |
-| --- | --- |
-| `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `PORT` | Port assigned by the host, typically `8080` |
-| `Database__Provider` | `Postgres` or `SqlServer` |
-| `ConnectionStrings__DefaultConnection` | PostgreSQL or SQL Server connection string |
-| `Jwt__SigningKey` | Random secret of at least 32 characters |
-| `Jwt__Issuer` | `SafePulse.Api` |
-| `Jwt__Audience` | `SafePulse.Mobile` |
-| `Features__EnableDemoSimulation` | `false` unless demo alerts are intentionally enabled |
-| `Cors__AllowedOrigins__0` | Public Flutter web origin, for example `https://app.example.com` |
-
-PostgreSQL startup uses EF Core `EnsureCreatedAsync()` on an empty database. SQL Server keeps its normal `MigrateAsync()` path. Demo seeding and alert simulation stay disabled unless `Features__EnableDemoSimulation=true` is explicitly set.
-
-When the permanent API URL is known, build the Android release APK:
-
-```powershell
-cd mobile\safepulse_app
-flutter build apk --release --dart-define=API_BASE_URL=https://api.example.com/api/v1
+cd ../../backend
+dotnet test SafePulse.sln
 ```

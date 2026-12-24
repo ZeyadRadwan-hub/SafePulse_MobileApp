@@ -27,6 +27,27 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
         RuleFor(x => x.PreferredLanguage)
             .Must(lang => lang is "ar" or "en")
             .WithMessage("PreferredLanguage must be 'ar' or 'en'.");
+
+        RuleForEach(x => x.ChronicConditionCodes)
+            .NotEmpty()
+            .MaximumLength(64);
+
+        RuleFor(x => x.ChronicConditionCodes)
+            .Must(codes =>
+            {
+                if (codes is null)
+                {
+                    return true;
+                }
+
+                var normalized = codes
+                    .Where(code => !string.IsNullOrWhiteSpace(code))
+                    .Select(code => code.Trim().ToLowerInvariant())
+                    .Distinct()
+                    .ToList();
+                return !normalized.Contains("none") || normalized.Count == 1;
+            })
+            .WithMessage("Chronic condition 'none' cannot be combined with other conditions.");
     }
 }
 
