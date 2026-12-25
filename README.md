@@ -6,7 +6,7 @@ SafePulse is an Arabic-first health companion: a Flutter mobile app backed by an
 
 [Download Safe_Pulse.apk](https://github.com/ZeyadRadwan-hub/SafePulse_MobileApp/releases/latest/download/Safe_Pulse.apk).
 
-The current `v1.0.0-preview` release predates this filename and uses the reserved `api.example.invalid` address. The download above will be available after the next version-tag workflow publishes the renamed APK against a deployed HTTPS API.
+The API is live at [https://safepulse-api-production.up.railway.app/api/v1](https://safepulse-api-production.up.railway.app/api/v1). The download link always serves the APK from the latest GitHub Release.
 
 ## Project layout
 

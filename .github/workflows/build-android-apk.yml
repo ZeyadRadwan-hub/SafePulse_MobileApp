@@ -84,7 +84,24 @@ jobs:
         if: ${{ vars.API_BASE_URL != '' }}
         env:
           API_BASE_URL: ${{ vars.API_BASE_URL }}
-        run: ./scripts/build_apk.sh
+        run: |
+          case "$API_BASE_URL" in
+            https://*) ;;
+            *)
+              echo "Release APKs require an HTTPS API_BASE_URL." >&2
+              exit 1
+              ;;
+          esac
+
+          cd mobile/safepulse_app
+          flutter build apk --release "--dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}"
+
+          apk_path="build/app/outputs/flutter-apk"
+          if [[ ! -f "$apk_path/app-release.apk" ]]; then
+            echo "Flutter build completed without the expected release APK." >&2
+            exit 1
+          fi
+          mv "$apk_path/app-release.apk" "$apk_path/Safe_Pulse.apk"
 
       - name: Upload APK artifact
         if: ${{ vars.API_BASE_URL != '' }}
