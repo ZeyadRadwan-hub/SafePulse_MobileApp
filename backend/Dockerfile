@@ -1,12 +1,12 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY ["backend/SafePulse.sln", "backend/"]
-COPY ["backend/src/", "backend/src/"]
-COPY ["backend/tests/", "backend/tests/"]
+COPY ["SafePulse.sln", "./"]
+COPY ["src/", "src/"]
+COPY ["tests/", "tests/"]
 
-RUN dotnet restore "backend/SafePulse.sln"
-RUN dotnet publish "backend/src/SafePulse.Api/SafePulse.Api.csproj" \
+RUN dotnet restore "SafePulse.sln"
+RUN dotnet publish "src/SafePulse.Api/SafePulse.Api.csproj" \
     -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
